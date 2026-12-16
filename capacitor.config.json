@@ -1,0 +1,7 @@
+{
+  "appId": "com.kayan.smart",
+  "appName": "KAYAN SMART",
+  "webDir": "dist",
+  "android": { "allowMixedContent": false },
+  "server": { "androidScheme": "https" }
+}
