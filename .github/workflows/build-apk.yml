@@ -17,9 +17,8 @@ jobs:
       - name: Add Android platform
         run: |
           npx cap add android
-          mkdir -p assets
-          cp public/icon-1024.png assets/icon-only.png
-          npx capacitor-assets generate --android --iconBackgroundColor '#ffffff' --splashBackgroundColor '#ffffff' || true
+          pip install pillow || true
+          python3 scripts/make_android_icons.py
           # صلاحيات الكاميرا والموقع
           M=android/app/src/main/AndroidManifest.xml
           sed -i 's#<application#<uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <application#' $M
