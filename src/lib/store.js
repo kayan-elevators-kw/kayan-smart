@@ -298,6 +298,8 @@ export const useOutbox = () => useSyncExternalStore(cloud.subscribeOutbox, cloud
 let errorHook = null;
 export const setErrorHandler = (f) => { errorHook = f; };
 export { cloud };
+let noticeHook = null;
+export const setNoticeHandler = (f) => { noticeHook = f; };
 
 const sig = Object.fromEntries(cloud.COLLS.map((c) => [c, new Map()]));
 const sigUsers = new Map();
@@ -369,6 +371,10 @@ function applyRemote(table, evt, row, oldRow) {
     else if (row) {
       const u = cloud.profileToUser(row);
       const has = db.users.some((x) => x.id === u.id);
+      if (!has && !u.active && evt === 'INSERT') {
+        const me = db.users.find((x) => x.id === sessionUserId);
+        if (me && can(db, me, 'users', 'e') && noticeHook) noticeHook('طلب انضمام جديد', (u.name || u.email || 'مستخدم') + ' - افتح «المستخدمون» للموافقة');
+      }
       db = { ...db, users: has ? db.users.map((x) => (x.id === u.id ? u : x)) : [...db.users, u] };
       sigUsers.set(u.id, JSON.stringify(u));
     }

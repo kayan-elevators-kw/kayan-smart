@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState, useSyncExternalStore } from 'r
 import Splash from './components/Splash.jsx';
 import { Icon, Toaster, Badge } from './components/ui.jsx';
 import { MODULES, ROLES, LANDING } from './lib/constants.js';
-import { useDB, useUser, can, login, logout, notificationsFor, markDelivered, runEscalation, runContractAlerts, syncPending, useCloud, useOutbox, isCloud, enterDemo, exitDemo, recheckProfile, setErrorHandler, cloud } from './lib/store.js';
+import { useDB, useUser, can, login, logout, notificationsFor, markDelivered, runEscalation, runContractAlerts, syncPending, useCloud, useOutbox, isCloud, enterDemo, exitDemo, recheckProfile, setErrorHandler, setNoticeHandler, cloud } from './lib/store.js';
 import { toast } from './components/ui.jsx';
 import { BackupButtons } from './components/Backup.jsx';
 
@@ -75,9 +75,27 @@ const AUTH_ERR = [
   [/at least 6|weak/i, 'كلمة السر ضعيفة - استخدم 6 أحرف على الأقل'],
   [/rate limit|too many/i, 'محاولات كثيرة - انتظر قليلًا ثم أعد المحاولة'],
   [/valid email|invalid format/i, 'البريد الإلكتروني غير صحيح'],
+  [/signups? (are|is) disabled/i, 'التسجيل غير مفعّل حاليًا - تواصل مع المدير العام'],
   [/fetch|network/i, 'تعذر الاتصال بالإنترنت'],
 ];
 const tr = (m) => (AUTH_ERR.find(([re]) => re.test(m || '')) || [null, m || 'حدث خطأ'])[1];
+
+function PasswordInput({ value, onChange, autoComplete }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div style={{ position: 'relative' }}>
+      <input className="inp" type={show ? 'text' : 'password'} dir="ltr" value={value} onChange={onChange} autoComplete={autoComplete} style={{ paddingRight: 46 }} />
+      <button type="button" className="eye-btn" aria-label={show ? 'إخفاء كلمة السر' : 'إظهار كلمة السر'} onClick={() => setShow((s) => !s)}
+        style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 44, background: 'none', border: 0, cursor: 'pointer', color: '#4382a1', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        {show ? (
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46A11.8 11.8 0 0 0 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78 3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z"/></svg>
+        ) : (
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
+        )}
+      </button>
+    </div>
+  );
+}
 
 function Center({ children }) {
   return <div className="login"><div className="login-card">{children}</div></div>;
@@ -85,7 +103,7 @@ function Center({ children }) {
 
 function AuthScreen() {
   const [mode, setMode] = useState('in');
-  const [f, setF] = useState({ email: '', password: '', name: '', phone: '' });
+  const [f, setF] = useState({ email: '', password: '', password2: '', name: '', phone: '' });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
@@ -93,6 +111,7 @@ function AuthScreen() {
     e.preventDefault(); setMsg(null);
     if (!f.email.trim() || !f.password) return setMsg({ err: 'اكتب البريد وكلمة السر' });
     if (mode === 'up' && !f.name.trim()) return setMsg({ err: 'اكتب اسمك الكامل' });
+    if (mode === 'up' && f.password !== f.password2) return setMsg({ err: 'كلمتا السر غير متطابقتين' });
     setBusy(true);
     try {
       if (mode === 'in') {
@@ -117,7 +136,8 @@ function AuthScreen() {
           <div className="field"><label>رقم الهاتف</label><input className="inp" value={f.phone} onChange={(e) => set('phone', e.target.value)} inputMode="tel" autoComplete="tel" /></div>
         </>)}
         <div className="field"><label>البريد الإلكتروني</label><input className="inp" type="email" dir="ltr" value={f.email} onChange={(e) => set('email', e.target.value)} autoComplete="email" /></div>
-        <div className="field"><label>كلمة السر</label><input className="inp" type="password" dir="ltr" value={f.password} onChange={(e) => set('password', e.target.value)} autoComplete={mode === 'in' ? 'current-password' : 'new-password'} /></div>
+        <div className="field"><label>كلمة السر</label><PasswordInput value={f.password} onChange={(e) => set('password', e.target.value)} autoComplete={mode === 'in' ? 'current-password' : 'new-password'} /></div>
+        {mode === 'up' && <div className="field"><label>تأكيد كلمة السر</label><PasswordInput value={f.password2} onChange={(e) => set('password2', e.target.value)} autoComplete="new-password" /></div>}
         {msg?.err && <div className="alert danger" style={{ marginBottom: 10 }}>{msg.err}</div>}
         {msg?.ok && <div className="alert ok" style={{ marginBottom: 10 }}>{msg.ok}</div>}
         <button className="btn lg" disabled={busy} type="submit">{busy ? 'جارٍ التنفيذ...' : mode === 'in' ? 'تسجيل الدخول' : 'إنشاء الحساب'}</button>
@@ -181,6 +201,7 @@ function Shell({ user }) {
     tasks: d.visits.filter((v) => v.techId === user.id && ['scheduled', 'in_progress', 'returned'].includes(v.status)).length,
     inventory: d.partRequests.filter((r) => r.status === 'pending').length,
     aftersales: d.complaints.filter((c) => c.status === 'new').length,
+    users: can(d, user, 'users', 'e') ? d.users.filter((u) => !u.active).length : 0,
   };
   const title = current === 'notifications' ? 'مركز التنبيهات' : MODULES.find((m) => m.id === current)?.label;
   const bottom = nav.slice(0, 4);
@@ -227,7 +248,13 @@ export default function App() {
   const [splash, setSplash] = useState(true);
   const user = useUser();
   const cl = useCloud();
-  useEffect(() => { setErrorHandler((m) => toast(m, true)); }, []);
+  useEffect(() => {
+    setErrorHandler((m) => toast(m, true));
+    setNoticeHandler((title, body) => {
+      toast('🔔 ' + title + ' - ' + body);
+      try { if ('Notification' in window && Notification.permission === 'granted') new Notification(title, { body }); } catch (e) { /* */ }
+    });
+  }, []);
 
   let body;
   if (cl.status === 'demo') body = user ? <><div className="demo-bar">نسخة تجريبية - البيانات وهمية على هذا الجهاز <button onClick={exitDemo}>الخروج للنسخة الحقيقية</button></div><Shell user={user} /></> : <DemoLogin />;

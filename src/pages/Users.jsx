@@ -3,6 +3,28 @@ import { Card, Badge, Btn, Field, Input, Select, Modal, Tabs, toast } from '../c
 import { useDB, can, saveEntity, savePerms, isCloud } from '../lib/store.js';
 import { ROLES, MODULES, GOVS, SPECIALTIES } from '../lib/constants.js';
 
+function PendingCard({ u }) {
+  const d = useDB();
+  const [role, setRole] = useState(u.role || 'technician');
+  const [cust, setCust] = useState(u.customerId || '');
+  const accept = () => {
+    if (role === 'customer' && !cust) return toast('اختر العميل المرتبط', true);
+    saveEntity('users', { ...u, role, active: true, customerId: role === 'customer' ? cust : u.customerId }, 'مستخدم');
+    toast('تم قبول ' + u.name);
+  };
+  return (
+    <div className="item" style={{ cursor: 'default' }}>
+      <div className="row"><b>{u.name}</b><Badge tone="orange">بانتظار الموافقة</Badge></div>
+      <div className="small muted">{u.phone} • {u.email}</div>
+      <div className="two" style={{ marginTop: 8 }}>
+        <Field label="الدور"><Select value={role} onChange={setRole} options={Object.entries(ROLES).map(([value, label]) => ({ value, label }))} /></Field>
+        {role === 'customer' && <Field label="العميل المرتبط"><Select value={cust} onChange={setCust} placeholder="—" options={d.customers.map((c) => ({ value: c.id, label: c.name }))} /></Field>}
+      </div>
+      <Btn icon="check" onClick={accept}>قبول وتفعيل</Btn>
+    </div>
+  );
+}
+
 function UserForm({ item, onClose }) {
   const d = useDB();
   const [f, setF] = useState(item || { name: '', role: 'technician', phone: '', email: '', active: true, specialty: [], governorate: GOVS[0], customerId: '' });
@@ -42,6 +64,11 @@ export default function Users({ user }) {
             <div className="alert info" style={{ marginBottom: 10 }}>لإضافة مستخدم جديد: يفتح التطبيق على جهازه ويختار «إنشاء حساب»، ثم يظهر هنا بحالة «موقوف» - افتح بياناته، حدّد الدور واجعله «نشط».</div>
           ) : (
             <div className="row" style={{ marginBottom: 10 }}><div className="sp" /><Btn icon="plus" onClick={() => setForm({})}>مستخدم</Btn></div>
+          )}
+          {d.users.some((u) => !u.active) && (
+            <Card title={`🔔 طلبات الانضمام (${d.users.filter((u) => !u.active).length})`}>
+              <div className="list">{d.users.filter((u) => !u.active).map((u) => <PendingCard key={u.id} u={u} />)}</div>
+            </Card>
           )}
           <div className="list">{d.users.map((u) => (
             <button key={u.id} className="item" onClick={() => setForm(u)}>

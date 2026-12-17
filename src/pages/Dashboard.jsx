@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { Card, Stat, Badge, Modal, Empty, Icon } from '../components/ui.jsx';
-import { useDB, elevatorHealth, elLabel, DAYMS, lastBackupAt } from '../lib/store.js';
+import { useDB, can, elevatorHealth, elLabel, DAYMS, lastBackupAt } from '../lib/store.js';
 import { BackupButtons } from '../components/Backup.jsx';
 import { PRIORITIES, TICKET_STATUS, CATEGORIES, ROLES } from '../lib/constants.js';
 import { fmtDT, relTime, durText } from '../lib/util.js';
 
-export default function Dashboard({ go }) {
+export default function Dashboard({ go, user }) {
   const d = useDB();
+  const pendingUsers = user && can(d, user, 'users', 'e') ? d.users.filter((u) => !u.active).length : 0;
   const [detail, setDetail] = useState(null);
   const now = Date.now();
   const startDay = new Date().setHours(0, 0, 0, 0);
@@ -49,6 +50,9 @@ export default function Dashboard({ go }) {
 
   return (
     <div className="grid">
+      {pendingUsers > 0 && (
+        <div className="alert warn" style={{ flexWrap: 'wrap' }}><span style={{ flex: 1 }}>🔔 {pendingUsers} طلب انضمام بانتظار موافقتك</span><button className="btn sm" onClick={() => go('users')}>مراجعة وقبول</button></div>
+      )}
       {(!lastBackupAt() || now - lastBackupAt() > 7 * DAYMS) && (
         <div className="alert warn" style={{ flexWrap: 'wrap' }}><span style={{ flex: 1 }}>💾 {lastBackupAt() ? 'مر أكثر من 7 أيام على آخر نسخة احتياطية' : 'لم تُؤخذ نسخة احتياطية بعد'} - البيانات محفوظة على هذا الجهاز فقط.</span><BackupButtons compact /></div>
       )}
