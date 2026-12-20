@@ -1,8 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
 
 // المفتاح العام (publishable) مصمم ليكون ظاهرًا في التطبيق. الأمان الفعلي من سياسات RLS في قاعدة البيانات.
-export const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://mekmbrklorkuqfdxsjyb.supabase.co';
-export const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_KEY || 'sb_publishable_I9ODlv0n4Z-0gAO8DKER4A_5lMybkPe';
+export const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://bzyufknbtvlmgjopmnbx.supabase.co';
+export const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_KEY || 'sb_publishable_Jh9JdjWvapquZK2YCZA_pw_Q13K1_hi';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
