@@ -1,0 +1,13 @@
+name: Keep Supabase awake
+# الخطة المجانية توقف المشروع بعد أسبوع بلا نشاط؛ هذه المهمة تنبّه قاعدة البيانات يوميًا
+on:
+  schedule: [{ cron: '0 6 * * *' }]
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -fsS -X POST "https://bzyufknbtvlmgjopmnbx.supabase.co/rest/v1/rpc/ping" \
+            -H "apikey: sb_publishable_Jh9JdjWvapquZK2YCZA_pw_Q13K1_hi" \
+            -H "Content-Type: application/json" -d '{}'
